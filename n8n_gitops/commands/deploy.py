@@ -569,12 +569,6 @@ def run_deploy(args: argparse.Namespace) -> None:
     # Initialize client
     client = N8nClient(auth.api_url, auth.api_key, insecure=auth.insecure)
 
-    # Synchronize tags (create missing tags, get name→ID mapping)
-    tag_name_to_id, remote_tags_by_name = _sync_tags(client, manifest.tags)
-
-    # Prune tags not in manifest
-    _prune_tags(client, manifest.tags, remote_tags_by_name)
-
     # Fetch remote workflows and build mappings
     remote_workflows = _fetch_remote_workflows(client)
     name_to_id, name_to_archived = _build_name_to_id_mapping(remote_workflows)
@@ -596,6 +590,10 @@ def run_deploy(args: argparse.Namespace) -> None:
     if args.dry_run:
         logger.info("\n[DRY RUN] No changes made")
         raise SystemExit(0)
+
+    # Tag synchronization mutates remote state and must follow the dry-run guard.
+    tag_name_to_id, remote_tags_by_name = _sync_tags(client, manifest.tags)
+    _prune_tags(client, manifest.tags, remote_tags_by_name)
 
     # Execute deployment and prune
     _execute_deployments(client, plan, tag_name_to_id)
